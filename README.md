@@ -8,6 +8,36 @@ Secure, modular, and scalable banking system with core features like user authen
 - **Backend**: Render
 - **Database**: Aiven (MySQL)
 
+## Self-Hosting On Windows
+
+This educational setup runs MySQL and the Spring API on the laptop, then exposes the API through a Cloudflare Quick Tunnel. The React frontend remains hosted on Vercel. The database is not published to the internet.
+
+Use fabricated data only. This application has known security weaknesses and is not suitable for real accounts, personal information, or funds. A Quick Tunnel URL is public and temporary, and may change when the tunnel restarts.
+
+1. Install and start Docker Desktop with the Linux container engine enabled.
+2. Revoke any previously exposed Gmail app password, generate a replacement, and update `banking-app/.env`. The file must contain `DB_USERNAME`, `DB_PASSWORD`, `SILVERSTONE_EMAIL`, `SILVERSTONE_EMAIL_PASSWORD`, and `BACKEND_URL`. Keep `.env` out of Git.
+3. From the repository root, build and start the backend stack:
+
+   ```powershell
+   docker compose --env-file .\banking-app\.env up --build -d
+   ```
+
+4. Get the public API URL from the tunnel logs:
+
+   ```powershell
+   docker compose --env-file .\banking-app\.env logs -f cloudflared
+   ```
+
+   Look for a URL ending in `trycloudflare.com`. Anyone with that URL can reach the API. For a local API check, use `http://localhost:8090`.
+5. In Vercel project settings, set `REACT_APP_BACKEND_URL` to the tunnel URL (without a trailing slash), then redeploy the frontend. The backend already allows the Vercel origin through CORS.
+6. Set `BACKEND_URL` in `banking-app/.env` to the same public URL, then restart the API so account verification emails use it:
+
+   ```powershell
+   docker compose --env-file .\banking-app\.env up -d --force-recreate backend
+   ```
+
+Keep Docker Desktop running and prevent Windows from sleeping while plugged in. A Quick Tunnel URL can change when the tunnel restarts; if it does, update both the Vercel variable and `BACKEND_URL`, then redeploy Vercel and recreate the backend. The MySQL data is stored in the `mysql_data` Docker volume and survives container restarts; it is not a backup, so export backups separately. To stop the stack, run `docker compose --env-file .\banking-app\.env down` from the repository root.
+
 ---
 
 ## 🔐 Features

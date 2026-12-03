@@ -1,0 +1,43 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in banking-app/.env}
+      MYSQL_DATABASE: banking_app
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./banking-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/banking_app
+      DB_USERNAME: ${DB_USERNAME:-root}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in banking-app/.env}
+      SILVERSTONE_EMAIL: ${SILVERSTONE_EMAIL:?Set SILVERSTONE_EMAIL in banking-app/.env}
+      SILVERSTONE_EMAIL_PASSWORD: ${SILVERSTONE_EMAIL_PASSWORD:?Set SILVERSTONE_EMAIL_PASSWORD in banking-app/.env}
+      BACKEND_URL: ${BACKEND_URL:-http://localhost:8090}
+      PORT: "8080"
+    expose:
+      - "8080"
+    ports:
+      - "127.0.0.1:8090:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://backend:8080
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:

@@ -15,8 +15,6 @@ WORKDIR /app
 
 COPY --from=build /app/target/*.jar app.jar
 
-# This is just documentation — Render scans for the port your app listens to
 EXPOSE 8080
 
-# This is the fix: dynamically bind the Render-provided PORT
-CMD ["sh", "-c", "java -jar -Dserver.port=$PORT app.jar"]
+CMD ["java", "-jar", "app.jar"]
