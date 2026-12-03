@@ -55,11 +55,13 @@ const CreateAccount = () => {
     } catch (err) {
       console.error(err);
       setIsError(true);
-      if (err.response && err.response.data) {
-        setMessage(err.response.data);
-      } else {
-        setMessage('Error creating account. Please check your input or try again later.');
-      }
+
+      const backendData = err.response?.data;
+      const readableMessage = typeof backendData === 'string'
+        ? backendData
+        : backendData?.message || backendData?.detail || backendData?.error || backendData?.errorMessage || 'Error creating account. Please check your input or try again later.';
+
+      setMessage(readableMessage);
     } finally {
       setLoading(false);
     }
