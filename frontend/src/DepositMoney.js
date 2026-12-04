@@ -90,35 +90,16 @@ const DepositMoney = () => {
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ marginBottom: '10px' }}>Deposit Money</h2>
-      {balance !== null && (
-        <p style={{ marginTop: '0', marginBottom: '0px' }}>
-          <strong>Current Balance:</strong> ₹{balance}/-
-        </p>
-      )}
-      <form onSubmit={handleDeposit}>
-        <input
-          type="number"
-          placeholder="Amount"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        /><br />
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Depositing...' : 'Deposit'}
-        </button>
-      </form>
-      {message && (
-        <p
-          style={{
-            marginTop: '10px',
-            fontSize: '14px',
-            color: isError ? 'red' : 'green',
-          }}
-        >
-          {message}
-        </p>
-      )}
+    <div className="page">
+      <div className="page-heading"><div><h2>Deposit funds</h2><p>Add funds to your account balance.</p></div></div>
+      {balance !== null && <div className="balance-banner"><span className="balance-label">Current balance</span><strong className="balance-value">₹{balance}</strong></div>}
+      <section className="form-panel">
+        <form onSubmit={handleDeposit}>
+          <label className="field-label">Deposit amount<input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Depositing...' : 'Deposit funds'}</button>
+        </form>
+        {message && <p className={`message-box${isError ? ' error' : ''}`} role="status">{message}</p>}
+      </section>
     </div>
   );
 };

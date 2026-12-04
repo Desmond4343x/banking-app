@@ -1,12 +1,14 @@
+import { ShieldCheck } from 'lucide-react';
+
 const NotAdmin = () => {
   return (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ marginBottom: '10px' }}>Admin Dashboard</h2>
-
-      <p style={{ marginBottom: '10px' }}>
-        You are not a verified admin. This dashboard can only be accessed by verified admins.
-      </p>
-
+    <div className="page">
+      <section className="restricted-panel">
+        <div className="restricted-mark"><ShieldCheck size={25} /></div>
+        <span className="eyebrow">ACCESS CHECK</span>
+        <h2>Restricted area</h2>
+        <p>This dashboard is available to verified administrators only.</p>
+      </section>
     </div>
   );
 };

@@ -96,36 +96,16 @@ const RequestMoney = () => {
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ marginBottom: '10px' }}>Request Money</h2>
-      <form onSubmit={handleRequest}>
-        <input
-          type="text"
-          placeholder="Sender ID"
-          value={senderId}
-          onChange={(e) => setSenderId(e.target.value)}
-        /><br />
-        <input
-          type="number"
-          placeholder="Amount"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        /><br />
-        <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Requesting...' : 'Request'}
-        </button>
-      </form>
-      {message && (
-        <p
-          style={{
-            marginTop: '10px',
-            fontSize: '14px',
-            color: isError ? 'red' : 'green',
-          }}
-        >
-          {message}
-        </p>
-      )}
+    <div className="page">
+      <div className="page-heading"><div><h2>Request money</h2><p>Send a payment request to another account.</p></div></div>
+      <section className="form-panel">
+        <form onSubmit={handleRequest}>
+          <label className="field-label">Request from account ID<input type="text" inputMode="numeric" placeholder="Enter account ID" value={senderId} onChange={(e) => setSenderId(e.target.value)} /></label>
+          <label className="field-label">Amount<input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+          <button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Sending request...' : 'Send request'}</button>
+        </form>
+        {message && <p className={`message-box${isError ? ' error' : ''}`} role="status">{message}</p>}
+      </section>
     </div>
   );
 };

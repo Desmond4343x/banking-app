@@ -38,6 +38,18 @@ Use fabricated data only. This application has known security weaknesses and is 
 
 Keep Docker Desktop running and prevent Windows from sleeping while plugged in. A Quick Tunnel URL can change when the tunnel restarts; if it does, update both the Vercel variable and `BACKEND_URL`, then redeploy Vercel and recreate the backend. The MySQL data is stored in the `mysql_data` Docker volume and survives container restarts; it is not a backup, so export backups separately. To stop the stack, run `docker compose --env-file .\banking-app\.env down` from the repository root.
 
+## Admin Access
+
+Signed-in standard users can submit an admin access request from the sidebar. Existing admins review and approve or decline requests in the Admin Dashboard. New accounts are always created as standard users; approval changes the role on the server and records the reviewer.
+
+Account roles are encrypted per account, so do not update the `role` column with plaintext SQL. For a one-time local bootstrap, run the app's encrypted promotion command with the desired account ID (the initial local admin is account `1`):
+
+```powershell
+docker compose --env-file .\banking-app\.env run --rm -e ADMIN_BOOTSTRAP_ACCOUNT_ID=1 backend java -jar app.jar --spring.main.web-application-type=none
+```
+
+The bootstrap ID is passed only to this one-off container. Do not add it to `.env` or production environment settings.
+
 ---
 
 ## 🔐 Features

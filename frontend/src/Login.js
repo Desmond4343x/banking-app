@@ -97,76 +97,47 @@ const Login = ({ setIsLoggedIn }) => {
   };
 
   return (
-    <div style={{ padding: "20px" }}>
-      <h2 style={{ marginBottom: "0" }}>Login</h2>
-      <p style={{ marginTop: "0", fontSize: "16px", color: "#555" }}>
-        Please enter your {useEmailLogin ? "Email Address" : "Account ID"} and password.
-      </p>
-      <form onSubmit={handleLogin}>
-        <input
-          type={useEmailLogin ? "email" : "text"}
-          placeholder={useEmailLogin ? "Email Address" : "Account ID"}
-          value={idOrEmail}
-          onChange={(e) => {
-            const value = e.target.value;
-            if (useEmailLogin) {
-              setIdOrEmail(value);
-            } else {
-              setIdOrEmail(value.replace(/\D/g, ""));
-            }
-          }}
-        />
-        <br />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <br />
-        <button type="submit" disabled={loading}>
-          {loading ? "Loading..." : "Login"}
-        </button>
-        <button
-          type="button"
-          style={{
-            marginTop: "10px",
-            marginLeft: "50px",
-            color: "#007bff",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-          }}
-          onClick={handleForgotPassword}
-          disabled={loading}
-        >
-          Forgot Password?
-        </button>
-        <br />
-        <button
-          type="button"
-          style={{ marginTop: "40px", cursor: "pointer" }}
-          onClick={() => {
-            setUseEmailLogin((prev) => !prev);
-            setIdOrEmail("");
-            setMessage("");
-          }}
-          disabled={loading}
-        >
-          {useEmailLogin ? "Use Account ID instead" : "Use Email instead"}
-        </button>
-        {message && (
-          <p
-            style={{
-              color: isError ? "red" : "green",
-              fontSize:"14px",
-              marginTop: "10px",
-            }}
-          >
-            {message}
-          </p>
-        )}
-      </form>
+    <div className="page">
+      <div className="page-heading">
+        <div><h2>Welcome back</h2><p>Sign in with your {useEmailLogin ? 'email address' : 'account ID'} to continue.</p></div>
+      </div>
+      <section className="form-panel">
+        <form onSubmit={handleLogin}>
+          <label className="field-label">{useEmailLogin ? 'Email address' : 'Account ID'}
+            <input
+              type={useEmailLogin ? 'email' : 'text'}
+              inputMode={useEmailLogin ? 'email' : 'numeric'}
+              autoComplete={useEmailLogin ? 'email' : 'username'}
+              placeholder={useEmailLogin ? 'you@example.com' : 'Enter your account ID'}
+              value={idOrEmail}
+              onChange={(e) => {
+                const value = e.target.value;
+                setIdOrEmail(useEmailLogin ? value : value.replace(/\D/g, ''));
+              }}
+            />
+          </label>
+          <label className="field-label">Password
+            <input type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <button type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</button>
+          <div className="form-link-row">
+            <button type="button" className="text-button" onClick={handleForgotPassword} disabled={loading}>Forgot password?</button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setUseEmailLogin((prev) => !prev);
+                setIdOrEmail('');
+                setMessage('');
+              }}
+              disabled={loading}
+            >
+              Use {useEmailLogin ? 'account ID' : 'email'} instead
+            </button>
+          </div>
+          {message && <p className={`message-box${isError ? ' error' : ''}`} role="status">{message}</p>}
+        </form>
+      </section>
     </div>
   );
 };

@@ -68,14 +68,14 @@ const PendingTransactionsRecieve = () => {
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2>Pending Transactions Requests</h2>
+    <div className="page">
+      <div className="page-heading"><div><h2>Payment requests</h2><p>Keep track of incoming requests from other accounts.</p></div></div>
 
       {errorMessage && (
-        <div style={{ color: 'red', marginBottom: '10px' }}>{errorMessage}</div>
+        <div className="message-box error" role="alert">{errorMessage}</div>
       )}
 
-      <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
+      <div className="data-table-wrap" style={{ maxHeight: '500px', overflowY: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
           <thead style={{ backgroundColor: '#f0f0f0', textAlign: 'left' }}>
             <tr>
@@ -112,6 +112,7 @@ const PendingTransactionsRecieve = () => {
                     <button
                       onClick={() => handleDelete(txn.transId)}
                       disabled={globalProcessing}
+                      className="button-danger"
                     >
                       Delete
                     </button>

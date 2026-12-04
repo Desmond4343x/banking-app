@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 
 const api = process.env.REACT_APP_BACKEND_URL;
@@ -11,8 +11,49 @@ const AdminDashboard = () => {
   const [accountData, setAccountData] = useState(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
+  const [accessRequests, setAccessRequests] = useState([]);
+  const [accessRequestsLoading, setAccessRequestsLoading] = useState(true);
+  const [reviewingRequestId, setReviewingRequestId] = useState(null);
 
   const token = localStorage.getItem('token');
+
+  useEffect(() => {
+    let active = true;
+    const fetchAdminAccessRequests = async () => {
+      try {
+        const response = await axios.get(`${api}/bank/admin-access-requests`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (active) setAccessRequests(response.data);
+      } catch (err) {
+        if (active) setErrorMsg('Failed to fetch admin access requests.');
+      } finally {
+        if (active) setAccessRequestsLoading(false);
+      }
+    };
+
+    fetchAdminAccessRequests();
+    return () => { active = false; };
+  }, [token]);
+
+  const reviewAdminAccessRequest = async (requestId, decision) => {
+    setReviewingRequestId(requestId);
+    setErrorMsg('');
+    try {
+      const response = await axios.patch(
+        `${api}/bank/admin-access-requests/${requestId}`,
+        { decision },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setAccessRequests((current) => current.map((request) => (
+        request.requestId === requestId ? response.data : request
+      )));
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to review admin access request.');
+    } finally {
+      setReviewingRequestId(null);
+    }
+  };
 
   const fetchAllAccounts = async () => {
     try {
@@ -149,56 +190,76 @@ const AdminDashboard = () => {
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ marginBottom: '00px' }}>Admin Dashboard</h2>
+    <div className="page">
+      <div className="page-heading"><div><h2>Admin dashboard</h2><p>Review account and transaction records.</p></div></div>
 
-      <p style={{ marginBottom: '30px' }}>
-        This dashboard can only be accessed by verified admins.
-      </p>
+      <section className="content-panel admin-access-queue">
+        <div className="queue-heading">
+          <div><h3>Admin access requests</h3><p>Review requests from standard users.</p></div>
+          <span className="queue-count">{accessRequests.filter((request) => request.status === 'PENDING').length} pending</span>
+        </div>
+        {accessRequestsLoading ? <p className="loading-state">Loading access requests...</p> : accessRequests.length === 0 ? (
+          <p className="empty-state">There are no admin access requests yet.</p>
+        ) : (
+          <div className="access-request-list">
+            {accessRequests.map((request) => (
+              <article className="access-request-item" key={request.requestId}>
+                <div className="access-request-copy">
+                  <div className="access-request-meta"><strong>Account #{request.accountId}</strong><span className={`status-pill status-${request.status.toLowerCase()}`}>{request.status}</span></div>
+                  <p>{request.reason}</p>
+                  <small>Submitted {new Date(request.requestedAt).toLocaleString()}</small>
+                </div>
+                {request.status === 'PENDING' && (
+                  <div className="access-request-actions">
+                    <button disabled={reviewingRequestId !== null} onClick={() => reviewAdminAccessRequest(request.requestId, 'APPROVED')}>
+                      {reviewingRequestId === request.requestId ? 'Saving...' : 'Approve'}
+                    </button>
+                    <button className="button-danger" disabled={reviewingRequestId !== null} onClick={() => reviewAdminAccessRequest(request.requestId, 'DECLINED')}>Decline</button>
+                  </div>
+                )}
+                {request.reviewedBy && <small className="review-audit">Reviewed by account #{request.reviewedBy}</small>}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
-      <div style={{ marginBottom: '20px' }}>
-        <button onClick={fetchAllAccounts} style={{ marginRight: '10px' }}>Get All Accounts</button>
-        <button onClick={fetchAllTransactions} style={{ marginRight: '10px' }}>Get All Transactions</button>
-        <button onClick={fetchPendingTransactions} style={{ marginRight: '10px' }}>Get All Pending Transactions</button>
+      <div className="admin-toolbar">
+        <button onClick={fetchAllAccounts}>All accounts</button>
+        <button onClick={fetchAllTransactions}>All transactions</button>
+        <button onClick={fetchPendingTransactions}>Pending transactions</button>
       </div>
 
-      <div style={{ marginBottom: '20px' }}>
+      <div className="admin-query">
+        <label className="field-label">Account ID
         <input
           type="text"
           value={accountId}
           onChange={(e) => setAccountId(e.target.value)}
-          placeholder="Enter Account ID"
-          style={{ marginRight: '10px' }}
+          placeholder="Enter account ID"
         />
-        <button onClick={fetchAccountById} style={{ marginRight: '10px' }}>Get Account By ID</button>
-        <button onClick={fetchTransactionUser} style={{ marginRight: '10px' }}>Get Transactions By User</button>
-        <button onClick={fetchPendingTransactionsById}>Get Pending Transactions By User</button>
+        </label>
+        <button onClick={fetchAccountById}>Find account</button>
+        <button className="button-quiet" onClick={fetchTransactionUser}>User activity</button>
+        <button className="button-quiet" onClick={fetchPendingTransactionsById}>User pending</button>
       </div>
 
-      {errorMsg && <div style={{ fontSize: '14px', color: 'red', marginBottom: '10px' }}>{errorMsg}</div>}
+      {errorMsg && <div className="message-box error" role="alert">{errorMsg}</div>}
 
       {loading ? (
-        <p style={{ fontSize: '14px' }}>Fetching data...</p>
+        <div className="content-panel loading-state">Fetching records...</div>
       ) : accountData ? (
-        <div style={{
-          border: '1px solid #ccc',
-          padding: '15px',
-          borderRadius: '8px',
-          boxShadow: '0 0 10px rgba(0,0,0,0.1)',
-          maxWidth: '500px',
-          backgroundColor: '#f9f9f9',
-          marginBottom: '20px'
-        }}>
-          <h2>Account Details</h2>
-          <p><strong>Account ID:</strong> {accountData.accountId}</p>
-          <p><strong>Name:</strong> {accountData.accountHolderName}</p>
-          <p><strong>Balance:</strong> ₹{accountData.balance}</p>
-          <p><strong>Address:</strong> {accountData.accountHolderAddress}</p>
-          <p><strong>Email:</strong> {accountData.accountHolderEmailAddress}</p>
-          <button onClick={() => handleDeleteClick(accountData.accountId)} style={{ marginTop: '10px' }}>Delete Account</button>
+        <div className="content-panel account-detail">
+          <div className="detail-heading"><div><span className="eyebrow">ACCOUNT RECORD</span><h3>{accountData.accountHolderName}</h3></div><span className="record-id">#{accountData.accountId}</span></div>
+          <dl className="account-facts">
+            <div className="account-fact"><dt>Balance</dt><dd>₹{accountData.balance}</dd></div>
+            <div className="account-fact"><dt>Address</dt><dd>{accountData.accountHolderAddress}</dd></div>
+            <div className="account-fact"><dt>Email</dt><dd>{accountData.accountHolderEmailAddress}</dd></div>
+          </dl>
+          <button className="button-danger" onClick={() => handleDeleteClick(accountData.accountId)}>Delete account</button>
         </div>
       ) : tableData.length > 0 ? (
-        <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
+        <div className="data-table-wrap" style={{ maxHeight: '500px', overflowY: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
             <thead style={{ backgroundColor: '#f0f0f0', textAlign: 'left' }}>
               <tr>
@@ -216,7 +277,7 @@ const AdminDashboard = () => {
                   ))}
                   {item.accountId && (
                     <td style={{ padding: '6px 8px', border: '1px solid #ddd' }}>
-                      <button onClick={() => handleDeleteClick(item.accountId)}>Delete</button>
+                      <button className="button-danger" onClick={() => handleDeleteClick(item.accountId)}>Delete</button>
                     </td>
                   )}
                 </tr>
@@ -225,21 +286,14 @@ const AdminDashboard = () => {
           </table>
         </div>
       ) : (
-        <p style={{ fontSize: '13px' }}>No data to display.</p>
+        <div className="content-panel empty-state">Choose a record set or search by account ID.</div>
       )}
 
       {showConfirm && (
-        <div style={{
-          marginTop: '20px',
-          padding: '15px',
-          border: '1px solid #aaa',
-          backgroundColor: '#fff3f3',
-          maxWidth: '400px',
-          borderRadius: '6px'
-        }}>
-          <p style={{ marginBottom: '10px' }}>Are you sure you want to delete this account?</p>
-          <button onClick={confirmDelete} style={{ marginRight: '10px' }}>Yes, Delete</button>
-          <button onClick={() => setShowConfirm(false)}>Cancel</button>
+        <div className="confirm-panel" role="alertdialog" aria-modal="true" aria-label="Confirm account deletion">
+          <p>Delete account <strong>#{confirmId}</strong>? This action cannot be undone.</p>
+          <button className="button-danger" onClick={confirmDelete}>Delete account</button>
+          <button className="button-quiet" onClick={() => setShowConfirm(false)}>Cancel</button>
         </div>
       )}
     </div>

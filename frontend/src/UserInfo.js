@@ -114,136 +114,52 @@ const UserInfo = () => {
   };
 
   return (
-    <div style={{ padding: "20px", display: "flex", gap: "40px" }}>
-      <div style={{ flex: 1 }}>
-        {user ? (
-          <>
-            <h2 style={{ marginBottom: "20px" }}>
-              Welcome {user.accountHolderName}!
-            </h2>
-            <p>
-              <strong>Account Id:</strong> {user.accountId}
-            </p>
-            <p>
-              <strong>Balance:</strong> ₹{user.balance}/-
-            </p>
-            <p>
-              <strong>Residence:</strong> {user.accountHolderAddress}
-            </p>
-            <p>
-              <strong>Email Address:</strong> {user.accountHolderEmailAddress}
-            </p>
-
-            <div
-              style={{
-                marginTop: "60px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "5px",
-              }}
-            >
-              <button
-                onClick={() => {
-                  setActiveForm("address");
-                  setMessage("");
-                }}
-              >
-                Update Residence
-              </button>
-              <button
-                onClick={() => {
-                  setActiveForm("password");
-                  setMessage("");
-                }}
-              >
-                Change Password
-              </button>
-              <button
-                onClick={() => {
-                  setActiveForm("email");
-                  setMessage("");
-                }}
-              >
-                Update Email Address
-              </button>
+    <div className="page">
+      <div className="page-heading">
+        <div><h2>{user ? `Hello, ${user.accountHolderName}` : 'Your account'}</h2><p>Manage your profile and account preferences.</p></div>
+      </div>
+      {user ? (
+        <div className="account-layout">
+          <section className="content-panel">
+            <div className="balance-card">
+              <span>Available balance</span>
+              <strong>₹{user.balance}</strong>
+              <small>Account ending in {String(user.accountId).slice(-4)}</small>
             </div>
-          </>
-        ) : (
-          <p>Loading...</p>
-        )}
-      </div>
+            <dl className="account-facts">
+              <div className="account-fact"><dt>Account ID</dt><dd>{user.accountId}</dd></div>
+              <div className="account-fact"><dt>Residence</dt><dd>{user.accountHolderAddress}</dd></div>
+              <div className="account-fact"><dt>Email address</dt><dd>{user.accountHolderEmailAddress}</dd></div>
+            </dl>
+            <div className="account-actions" aria-label="Account settings">
+              <button type="button" aria-pressed={activeForm === 'address'} onClick={() => { setActiveForm('address'); setMessage(''); }}>Update residence</button>
+              <button type="button" aria-pressed={activeForm === 'password'} onClick={() => { setActiveForm('password'); setMessage(''); }}>Change password</button>
+              <button type="button" aria-pressed={activeForm === 'email'} onClick={() => { setActiveForm('email'); setMessage(''); }}>Update email</button>
+            </div>
+          </section>
 
-      {/* Form Section */}
-      <div style={{ flex: 1 }}>
-        {activeForm === "address" && (
-          <>
-            <h3>Update Address</h3>
-            <input
-              type="text"
-              placeholder="New address"
-              value={formData.address || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, address: e.target.value })
-              }
-            />
-            <br />
-            <button onClick={handleSubmit}>Submit</button>
-          </>
-        )}
-
-        {activeForm === "password" && (
-          <>
-            <h3>Change Password</h3>
-            <input
-              type="password"
-              placeholder="Current Password"
-              value={formData.currentPassword || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, currentPassword: e.target.value })
-              }
-            />
-            <br />
-            <input
-              type="password"
-              placeholder="New Password"
-              value={formData.newPassword || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, newPassword: e.target.value })
-              }
-            />
-            <br />
-            <button onClick={handleSubmit}>Submit</button>
-          </>
-        )}
-
-        {activeForm === "email" && (
-          <>
-            <h3>Update Email</h3>
-            <input
-              type="email"
-              placeholder="New Email Address"
-              value={formData.email || ""}
-              onChange={(e) =>
-                setFormData({ ...formData, email: e.target.value })
-              }
-            />
-            <br />
-            <button onClick={handleSubmit}>Submit</button>
-          </>
-        )}
-
-        {message && (
-          <p
-            style={{
-              color: isError ? "red" : "green",
-              marginTop: "10px",
-              fontSize: "14px",
-            }}
-          >
-            {message}
-          </p>
-        )}
-      </div>
+          <section className="content-panel account-editor">
+            {!activeForm && <div className="editor-empty"><span className="editor-symbol">S</span><h3>Account settings</h3><p>Choose an option to update your account details.</p></div>}
+            {activeForm === 'address' && <>
+              <h3>Update residence</h3>
+              <label className="field-label">New address<input type="text" placeholder="Street and city" value={formData.address || ''} onChange={(e) => setFormData({ ...formData, address: e.target.value })} /></label>
+              <button onClick={handleSubmit}>Save address</button>
+            </>}
+            {activeForm === 'password' && <>
+              <h3>Change password</h3>
+              <label className="field-label">Current password<input type="password" autoComplete="current-password" placeholder="Current password" value={formData.currentPassword || ''} onChange={(e) => setFormData({ ...formData, currentPassword: e.target.value })} /></label>
+              <label className="field-label">New password<input type="password" autoComplete="new-password" placeholder="New password" value={formData.newPassword || ''} onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })} /></label>
+              <button onClick={handleSubmit}>Save password</button>
+            </>}
+            {activeForm === 'email' && <>
+              <h3>Update email</h3>
+              <label className="field-label">New email address<input type="email" autoComplete="email" placeholder="you@example.com" value={formData.email || ''} onChange={(e) => setFormData({ ...formData, email: e.target.value })} /></label>
+              <button onClick={handleSubmit}>Save email</button>
+            </>}
+            {message && <p className={`message-box${isError ? ' error' : ''}`} role="status">{message}</p>}
+          </section>
+        </div>
+      ) : <div className="content-panel loading-state">Loading account details...</div>}
     </div>
   );
 };

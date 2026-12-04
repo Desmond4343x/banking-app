@@ -2,26 +2,8 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { Download } from 'lucide-react';
 const api = process.env.REACT_APP_BACKEND_URL;
-
-const lightenColor = (color, percent) => {
-  let num = parseInt(color.replace('#', ''), 16),
-    amt = Math.round(2.55 * percent * 100),
-    R = (num >> 16) + amt,
-    G = ((num >> 8) & 0x00ff) + amt,
-    B = (num & 0x0000ff) + amt;
-  return (
-    '#' +
-    (
-      0x1000000 +
-      (R < 255 ? (R < 1 ? 0 : R) : 255) * 0x10000 +
-      (G < 255 ? (G < 1 ? 0 : G) : 255) * 0x100 +
-      (B < 255 ? (B < 1 ? 0 : B) : 255)
-    )
-      .toString(16)
-      .slice(1)
-  );
-};
 
 const TransactionHistory = () => {
   const [transactions, setTransactions] = useState([]);
@@ -200,7 +182,7 @@ const TransactionHistory = () => {
     fetchTransactions();
   }, [token, userAccountId]);
 
-  const applyFilters = () => {
+  useEffect(() => {
     const {
       transId,
       senderId,
@@ -245,7 +227,7 @@ const TransactionHistory = () => {
     });
 
     setFilteredTransactions(filtered);
-  };
+  }, [filters, transactions, userAccountId]);
 
   const handleStatusChange = (statusKey) => {
     setFilters((prev) => ({
@@ -291,37 +273,26 @@ const TransactionHistory = () => {
     setFilteredTransactions(transactions);
   };
 
-  const getRowStyle = (txn) => {
-    if (txn.status.toLowerCase() === 'declined') {
-      return { backgroundColor: '#f4cccc' }; //pink
-    }
-    if (txn.status.toLowerCase() === 'pending') {
-      return { backgroundColor: '#fff9c4' }; // yellow
-    }
-    if (txn.status.toLowerCase() === 'deposit') {
-      return { backgroundColor: '#c8e6c9' }; // green
-    }
-    if (txn.status.toLowerCase() === 'withdraw') {
-      return { backgroundColor: '#ffd1b3' }; // red tint
-    }
-    if (txn.senderId === userAccountId) {
-      return { backgroundColor: '#ffd1b3' }; // red tint
-    }
-    if (txn.receiverId === userAccountId) {
-      return { backgroundColor: '#c8e6c9' }; // green tint
-    }
-    return {};
+  const getTransactionClass = (txn) => {
+    const status = String(txn.status || '').toLowerCase();
+    if (status === 'pending') return 'is-pending';
+    if (status === 'declined') return 'is-declined';
+    if (status === 'deposit') return 'is-credit';
+    if (status.startsWith('withdraw') || txn.senderId === userAccountId) return 'is-debit';
+    if (txn.receiverId === userAccountId) return 'is-credit';
+    return '';
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2>Transaction History</h2>
+    <div className="page">
+      <div className="page-heading"><div><h2>Transaction history</h2><p>Search, filter, and export your account activity.</p></div></div>
 
       {loading ? (
-        <div className="text-center my-4 text-gray-600">Loading transactions...</div>
+        <div className="content-panel loading-state">Loading transactions...</div>
       ) : (
         <>
           <div
+            className="filter-panel"
             style={{
               marginBottom: '20px',
               border: '1px solid #ccc',
@@ -329,23 +300,14 @@ const TransactionHistory = () => {
               overflow: 'hidden',
             }}
           >
-            <div
+            <button
+              type="button"
               onClick={() => setFiltersOpen((open) => !open)}
-              style={{
-                padding: '10px',
-                backgroundColor: 'white',
-                cursor: 'pointer',
-                userSelect: 'none',
-                fontWeight: 'bold',
-                fontSize: '15px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
+              className="filter-title filter-toggle"
               aria-expanded={filtersOpen}
               aria-controls="filters-section"
             >
-              Filters
+              <span>Filters</span>
               <span
                 style={{
                   transform: filtersOpen ? 'rotate(90deg)' : 'rotate(0deg)',
@@ -354,7 +316,7 @@ const TransactionHistory = () => {
               >
                 ▶
               </span>
-            </div>
+            </button>
 
             {filtersOpen && (
               <div
@@ -486,18 +448,25 @@ const TransactionHistory = () => {
 
                 {/* Action Buttons */}
                 <div style={{ marginTop: '15px', display: 'flex', gap: '10px', width: '100%' }}>
-                  <button onClick={applyFilters}>Apply</button>
-                  <button onClick={clearFilters}>Clear</button>
+                  <button onClick={clearFilters}>Clear filters</button>
                 </div>
               </div>
             )}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '10px' }}>
-            <button onClick={downloadPDF}>Download as PDF</button>
+          <div className="data-toolbar">
+            <span className="results-count">{filteredTransactions.length} transactions</span>
+            <button className="button-quiet" onClick={downloadPDF}><Download size={16} /> Download PDF</button>
           </div>
 
-          <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
+          <div className="transaction-legend" aria-label="Transaction color legend">
+            <span className="legend-item"><span className="legend-swatch is-debit" />Money out</span>
+            <span className="legend-item"><span className="legend-swatch is-credit" />Money in</span>
+            <span className="legend-item"><span className="legend-swatch is-pending" />Pending</span>
+            <span className="legend-item"><span className="legend-swatch is-declined" />Declined</span>
+          </div>
+
+          <div className="data-table-wrap" style={{ maxHeight: '500px', overflowY: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
               <thead style={{ backgroundColor: '#f0f0f0', textAlign: 'left' }}>
                 <tr>
@@ -520,27 +489,12 @@ const TransactionHistory = () => {
               <tbody>
                 {filteredTransactions.length > 0 ? (
                   filteredTransactions.map((txn) => (
-                    <tr
-                      key={txn.transId}
-                      style={{
-                        ...getRowStyle(txn),
-                        transition: 'background-color 0.2s ease',
-                        cursor: 'pointer',
-                      }}
-                      onMouseEnter={(e) => {
-                        const original = getRowStyle(txn).backgroundColor || '#fff';
-                        e.currentTarget.style.backgroundColor = lightenColor(original, 0.1);
-                      }}
-                      onMouseLeave={(e) => {
-                        const style = getRowStyle(txn);
-                        e.currentTarget.style.backgroundColor = style.backgroundColor || '';
-                      }}
-                    >
+                    <tr key={txn.transId} className={`transaction-row ${getTransactionClass(txn)}`}>
                       <td style={{ padding: '8px', border: '1px solid #ddd' }}>{txn.transId}</td>
                       <td style={{ padding: '8px', border: '1px solid #ddd' }}>{txn.senderId}</td>
                       <td style={{ padding: '8px', border: '1px solid #ddd' }}>{txn.receiverId}</td>
                       <td style={{ padding: '8px', border: '1px solid #ddd' }}>{txn.amount}</td>
-                      <td style={{ padding: '8px', border: '1px solid #ddd' }}>{txn.status}</td>
+                      <td style={{ padding: '8px', border: '1px solid #ddd' }}><span className={`status-pill status-${txn.status.toLowerCase().replace(/\s+/g, '-')}`}>{txn.status}</span></td>
                       <td style={{ padding: '8px', border: '1px solid #ddd' }}>{txn.timestamp}</td>
                     </tr>
                   ))

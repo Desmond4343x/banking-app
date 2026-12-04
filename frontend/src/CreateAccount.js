@@ -68,52 +68,21 @@ const CreateAccount = () => {
   };
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ marginBottom: '0' }}>Create Account</h2>
-      <p style={{ marginTop: '0', fontSize: '16px', color: '#555' }}>
-        Please enter your details carefully.
-      </p>
-      <form onSubmit={handleSubmit}>
-        <input
-          name="accountHolderName"
-          placeholder="Full Name"
-          onChange={handleChange}
-        /><br />
-        <input
-          name="accountHolderEmailAddress"
-          placeholder="Email Address"
-          onChange={handleChange}
-        /><br />
-        <input
-          name="password"
-          type="password"
-          placeholder="Password"
-          onChange={handleChange}
-        /><br />
-        <input
-          name="accountHolderAddress"
-          placeholder="Home Address"
-          onChange={handleChange}
-        /><br />
-        <input
-          name="balance"
-          type="number"
-          placeholder="Starting Balance"
-          onChange={handleChange}
-        /><br />
-        <button type="submit" disabled={loading} style={{ marginTop: '10px' }}>
-          {loading ? 'Loading...' : 'Create Account'}
-        </button>
-        {message && (
-          <p style={{
-            color: isError ? 'red' : 'green',
-            marginTop: '10px',
-            fontSize: '14px'
-          }}>
-            {message}
-          </p>
-        )}
-      </form>
+    <div className="page">
+      <div className="page-heading">
+        <div><h2>Create your account</h2><p>Enter your details to get started with Silverstone.</p></div>
+      </div>
+      <section className="form-panel">
+        <form onSubmit={handleSubmit}>
+          <label className="field-label">Full name<input name="accountHolderName" autoComplete="name" placeholder="Your full name" onChange={handleChange} /></label>
+          <label className="field-label">Email address<input name="accountHolderEmailAddress" type="email" autoComplete="email" placeholder="you@example.com" onChange={handleChange} /></label>
+          <label className="field-label">Password<input name="password" type="password" autoComplete="new-password" placeholder="Create a password" onChange={handleChange} /></label>
+          <label className="field-label">Home address<input name="accountHolderAddress" autoComplete="street-address" placeholder="Street and city" onChange={handleChange} /></label>
+          <label className="field-label">Opening balance<input name="balance" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" onChange={handleChange} /></label>
+          <button type="submit" disabled={loading}>{loading ? 'Creating account...' : 'Create account'}</button>
+          {message && <p className={`message-box${isError ? ' error' : ''}`} role="status">{message}</p>}
+        </form>
+      </section>
     </div>
   );
 };

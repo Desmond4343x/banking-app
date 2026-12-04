@@ -5,7 +5,9 @@ import io.jsonwebtoken.JwtException;
 import net.desmond.bankingApp.dto.AccountDto;
 import net.desmond.bankingApp.entity.Account;
 import net.desmond.bankingApp.entity.AccountCred;
+import net.desmond.bankingApp.entity.AdminAccessRequest;
 import net.desmond.bankingApp.mapper.Mapper;
+import net.desmond.bankingApp.repository.AdminAccessRequestRepository;
 import net.desmond.bankingApp.repository.AccountRepository;
 import net.desmond.bankingApp.secureVault.AccountCredRepository;
 import net.desmond.bankingApp.service.AccountService;
@@ -19,9 +21,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.*;
 
 @CrossOrigin(origins = {
@@ -43,11 +47,15 @@ public class AccountController {
     private AccountService accountService;
     private AccountRepository accountRepository;
     private AccountCredRepository accountCredRepository;
+    private AdminAccessRequestRepository adminAccessRequestRepository;
 
-    public AccountController(AccountService accountService,AccountRepository accountRepository,AccountCredRepository accountCredRepository) {
+    public AccountController(AccountService accountService, AccountRepository accountRepository,
+                             AccountCredRepository accountCredRepository,
+                             AdminAccessRequestRepository adminAccessRequestRepository) {
         this.accountService = accountService;
         this.accountRepository = accountRepository;
         this.accountCredRepository = accountCredRepository;
+        this.adminAccessRequestRepository = adminAccessRequestRepository;
     }
 
     @Value("${BACKEND_URL}")
@@ -745,6 +753,137 @@ public class AccountController {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("detail", "Failed to update email address."));
+        }
+    }
+
+    @PostMapping("/admin-access-requests")
+    public ResponseEntity<?> createAdminAccessRequest(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestBody Map<String, String> requestData) {
+        try {
+            if (token == null || !token.startsWith("Bearer ")) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or malformed token.");
+            }
+
+            String jwt = token.substring(7);
+            Long accountId = JwtUtil.extractUserId(jwt);
+            if (!"user".equals(JwtUtil.extractRole(jwt))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only standard users can request admin access.");
+            }
+
+            String reason = requestData.getOrDefault("reason", "").trim();
+            if (reason.isEmpty() || reason.length() > 500) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please provide a reason of 1 to 500 characters.");
+            }
+            if (adminAccessRequestRepository.existsByAccountIdAndStatus(accountId, "PENDING")) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have a pending admin access request.");
+            }
+
+            AdminAccessRequest request = new AdminAccessRequest();
+            request.setAccountId(accountId);
+            request.setReason(reason);
+            request.setStatus("PENDING");
+            request.setRequestedAt(LocalDateTime.now());
+            return ResponseEntity.status(HttpStatus.CREATED).body(adminAccessRequestRepository.save(request));
+        } catch (ExpiredJwtException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Session expired. Please sign in again."));
+        } catch (JwtException | IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Invalid session."));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        }
+    }
+
+    @GetMapping("/admin-access-requests/mine")
+    public ResponseEntity<?> getMyAdminAccessRequests(
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        try {
+            if (token == null || !token.startsWith("Bearer ")) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or malformed token.");
+            }
+            Long accountId = JwtUtil.extractUserId(token.substring(7));
+            return ResponseEntity.ok(adminAccessRequestRepository.findByAccountIdOrderByRequestedAtDesc(accountId));
+        } catch (ExpiredJwtException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Session expired. Please sign in again."));
+        } catch (JwtException | IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Invalid session."));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        }
+    }
+
+    @GetMapping("/admin-access-requests")
+    public ResponseEntity<?> getAdminAccessRequests(
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        try {
+            if (token == null || !token.startsWith("Bearer ")) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or malformed token.");
+            }
+            String jwt = token.substring(7);
+            if (!"admin".equals(JwtUtil.extractRole(jwt))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin access required.");
+            }
+            return ResponseEntity.ok(adminAccessRequestRepository.findAllByOrderByRequestedAtDesc());
+        } catch (ExpiredJwtException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Session expired. Please sign in again."));
+        } catch (JwtException | IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Invalid session."));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        }
+    }
+
+    @PatchMapping("/admin-access-requests/{requestId}")
+    @Transactional
+    public ResponseEntity<?> decideAdminAccessRequest(
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @PathVariable Long requestId,
+            @RequestBody Map<String, String> requestData) {
+        try {
+            if (token == null || !token.startsWith("Bearer ")) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or malformed token.");
+            }
+            String jwt = token.substring(7);
+            Long reviewerId = JwtUtil.extractUserId(jwt);
+            if (!"admin".equals(JwtUtil.extractRole(jwt))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin access required.");
+            }
+
+            String decision = requestData.getOrDefault("decision", "").trim().toUpperCase(Locale.ROOT);
+            if (!Set.of("APPROVED", "DECLINED").contains(decision)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decision must be APPROVED or DECLINED.");
+            }
+
+            AdminAccessRequest request = adminAccessRequestRepository.findById(requestId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."));
+            if (!"PENDING".equals(request.getStatus())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This request has already been reviewed.");
+            }
+            if (request.getAccountId().equals(reviewerId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot review your own request.");
+            }
+
+            if ("APPROVED".equals(decision)) {
+                Account storedAccount = accountRepository.findById(request.getAccountId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Requesting account no longer exists."));
+                Account account = Mapper.mapToDecryptedAccount(storedAccount, accountCredRepository);
+                account.setRole("admin");
+                accountRepository.save(Mapper.mapToEncryptedAccount(account, accountCredRepository));
+            }
+
+            request.setStatus(decision);
+            request.setReviewedBy(reviewerId);
+            request.setReviewedAt(LocalDateTime.now());
+            return ResponseEntity.ok(adminAccessRequestRepository.save(request));
+        } catch (ExpiredJwtException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Session expired. Please sign in again."));
+        } catch (JwtException | IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Invalid session."));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        } catch (Exception e) {
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Unable to review this request."));
         }
     }
 
